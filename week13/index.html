@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Week 13 Starter -- Blending & Transparency</title>
+  <style>
+    html, body { height: 100%; margin: 0; }
+    canvas { width: 100%; height: 100%; display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="gl-canvas"></canvas>
+  <script>
+    const canvas = document.getElementById("gl-canvas");
+    const gl = canvas.getContext("webgl2");
+    if (!gl) {
+      throw new Error("WebGL2 is not available on this device/browser.");
+    }
+
+    const vertexSource = `#version 300 es
+      in vec2 a_position;
+      uniform vec2 u_offset;
+      void main() { gl_Position = vec4(a_position + u_offset, 0.0, 1.0); }`;
+
+    const fragmentSource = `#version 300 es
+      precision mediump float;
+      uniform vec3 u_color;
+      uniform float u_alpha;
+      out vec4 outColor;
+      void main() { outColor = vec4(u_color, u_alpha); }`;
+
+    const cubeVertexSource = `#version 300 es
+      in vec3 a_position;
+      in vec3 a_color;
+      uniform mat4 u_mvp;
+      out vec3 v_color;
+      void main() {
+        gl_Position = u_mvp * vec4(a_position, 1.0);
+        v_color = a_color;
+      }`;
+
+      const cubeFragmentSource = `#version 300 es
+      precision mediump float;
+      in vec3 v_color;
+      uniform float u_alpha;
+      out vec4 outColor;
+      void main() {
+        outColor = vec4(v_color, u_alpha);
+      }`;
+
+    function createShader(gl, type, source) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        throw new Error("Shader failed to compile: " + gl.getShaderInfoLog(shader));
+      }
+      return shader;
+    }
+    function createProgram(gl, vsSource, fsSource) {
+      const program = gl.createProgram();
+      gl.attachShader(program, createShader(gl, gl.VERTEX_SHADER, vsSource));
+      gl.attachShader(program, createShader(gl, gl.FRAGMENT_SHADER, fsSource));
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        throw new Error("Program failed to link: " + gl.getProgramInfoLog(program));
+      }
+      return program;
+    }
+
+    // ---- Column-major mat4 helpers from Week 12 Lab Code----
+    function translation(tx,ty,tz){ return new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,tx,ty,tz,1]); }
+    function rotationX(a){ const c=Math.cos(a),s=Math.sin(a); return new Float32Array([1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1]); }
+    function rotationY(a){ const c=Math.cos(a),s=Math.sin(a); return new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]); }
+    function perspective(fovy,aspect,near,far){ const f=1/Math.tan(fovy/2),nf=1/(near-far); return new Float32Array([f/aspect,0,0,0,0,f,0,0,0,0,(far+near)*nf,-1,0,0,2*far*near*nf,0]); }
+    function multiply(a,b){ const o=new Float32Array(16); for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s;} return o; }
+
+    function makeCube() {
+      const p = [
+        [-0.5,-0.5,-0.5],[0.5,-0.5,-0.5],[0.5,0.5,-0.5],[-0.5,0.5,-0.5],
+        [-0.5,-0.5, 0.5],[0.5,-0.5, 0.5],[0.5,0.5, 0.5],[-0.5,0.5, 0.5],
+      ];
+      const faces = [
+        { idx:[4,5,6,7], n:[0,0,1],  c:[0.90,0.35,0.30] },
+        { idx:[1,0,3,2], n:[0,0,-1], c:[0.30,0.65,0.45] },
+        { idx:[5,1,2,6], n:[1,0,0],  c:[0.30,0.50,0.85] },
+        { idx:[0,4,7,3], n:[-1,0,0], c:[0.95,0.80,0.30] },
+        { idx:[7,6,2,3], n:[0,1,0],  c:[0.65,0.40,0.75] },
+        { idx:[0,1,5,4], n:[0,-1,0], c:[0.35,0.75,0.80] },
+      ];
+      const out = [];
+      for (const f of faces) {
+        const [a,b,c,d] = f.idx;
+        for (const i of [a,b,c,a,c,d]) out.push(...p[i], ...f.n, ...f.c);
+      }
+      return new Float32Array(out);
+    }
+
+    const program = createProgram(gl, vertexSource, fragmentSource);
+
+    const quad = new Float32Array([
+      -0.32,-0.32,  0.32,-0.32,  0.32,0.32,
+      -0.32,-0.32,  0.32,0.32,  -0.32,0.32,
+    ]);
+    const quadVao = gl.createVertexArray();
+    gl.bindVertexArray(quadVao);
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, quad, gl.STATIC_DRAW);
+    const aPosition = gl.getAttribLocation(program, "a_position");
+    gl.enableVertexAttribArray(aPosition);
+    gl.vertexAttribPointer(aPosition, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+
+    const uOffset = gl.getUniformLocation(program, "u_offset");
+    const uColor = gl.getUniformLocation(program, "u_color");
+    const uAlpha = gl.getUniformLocation(program, "u_alpha");
+
+    //Source Code from Lab 12 solution altered for this program
+    const cubeProgram = createProgram(gl, cubeVertexSource, cubeFragmentSource);
+    const cubeData = makeCube();
+    const cubeVao = gl.createVertexArray();
+    gl.bindVertexArray(cubeVao);
+    const cubeBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, cubeBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, cubeData, gl.STATIC_DRAW);
+    const F = Float32Array.BYTES_PER_ELEMENT, stride = 9 * F;
+    const aCubePos = gl.getAttribLocation(cubeProgram, "a_position");
+    gl.enableVertexAttribArray(aCubePos);
+    gl.vertexAttribPointer(aCubePos, 3, gl.FLOAT, false, stride, 0);
+    const aCubeColor = gl.getAttribLocation(cubeProgram, "a_color");
+    gl.enableVertexAttribArray(aCubeColor);
+    gl.vertexAttribPointer(aCubeColor, 3, gl.FLOAT, false, stride, 6 * F);
+    gl.bindVertexArray(null);
+
+    const uMVP = gl.getUniformLocation(cubeProgram, "u_mvp");
+    const uCubeAlpha = gl.getUniformLocation(cubeProgram, "u_alpha");
+
+    // b) The lower the alpha is the less vibrant the colors are, but with more 
+    // vibrant colors the colors are brighter and don't blend any colors. By 
+    // changing the order of quads, it puts whatever quad is the top line on 
+    // top of the other quad. 
+    const quads = [
+      { off: [ 0.00,-0.20], color: [0.35, 0.55, 0.95] }, //2
+      { off: [-0.18, 0.12], color: [0.95, 0.30, 0.30] }, //3
+      { off: [ 0.18, 0.12], color: [0.30, 0.85, 0.40] }, //1
+    ];
+
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+    // d) For additive blending using gl.blendFunc(gl.ONE, gl.ONE).
+    // By using this, the colors are added together, so the overlapping
+    // brightens towards white and draw order no longer matter because
+    // addition is commutative.
+
+    //gl.blendFunc(gl.ONE, gl.ONE);
+
+    gl.enable(gl.DEPTH_TEST);
+
+    let angleX = 0.4, angleY = 0.6;
+    let last = 0;
+
+    function frame(t) {
+      const dt = last ? (t - last) / 1000 : 0;
+      last = t;
+      angleX += 0.8 * dt;
+      angleY += 1.2 * dt;
+      
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.round(canvas.clientWidth * dpr);
+      const h = Math.round(canvas.clientHeight * dpr);
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      gl.viewport(0, 0, canvas.width, canvas.height);
+
+      gl.clearColor(0.07, 0.08, 0.10, 1.0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      //c) By drawing the opaque geometry first with the depth writing on.
+      // Without the gl.depthMask(false) on the transparent cube, the faces drawn
+      //first write depth values, causing the faces behind them to fail the depth
+      // test and vanish so the cube looks patchy as it turns. 
+      gl.depthMask(true);
+      gl.useProgram(program);
+      gl.bindVertexArray(quadVao);
+      for (const q of quads) {
+        gl.uniform2f(uOffset, q.off[0], q.off[1]);
+        gl.uniform3f(uColor, q.color[0], q.color[1], q.color[2]);
+        gl.uniform1f(uAlpha, 0.7); 
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+      }
+
+      gl.depthMask(false);
+      gl.useProgram(cubeProgram);
+      gl.bindVertexArray(cubeVao);
+
+      const model = multiply(rotationY(angleY), rotationX(angleX));
+      const aspect = canvas.width / canvas.height;
+      const P = perspective(50 * Math.PI / 180, aspect, 0.1, 100);
+      const Vm = translation(0, 0, -3);
+      const mvp = multiply(multiply(P, Vm), model);
+
+      gl.uniformMatrix4fv(uMVP, false, mvp);
+      gl.uniform1f(uCubeAlpha, 0.5);
+      gl.drawArrays(gl.TRIANGLES, 0, 36);
+
+      gl.depthMask(true);
+      gl.bindVertexArray(null);
+
+      requestAnimationFrame(frame);
+    }
+
+    window.addEventListener("resize", () => frame(performance.now()));
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
