@@ -147,11 +147,14 @@
     //Sun & Planets
     const SUN = {texture: "textures/sun_center.jpg", size: 1.2, spin: 0.15};
     const PLANETS = [
-      {texture: "textures/earth.jpg", orbitRadius: 2.8, size: 0.35, orbitSpeed: 0.80, spin: 2.0, tilt: 0.41},
-      {texture: "textures/mars.jpg", orbitRadius: 3.8, size: 0.28, orbitSpeed: 0.60, spin: 1.8, tilt: 0.44},
-      {texture: "textures/jupiter.jpg", orbitRadius: 5.2, size: 0.80, orbitSpeed: 0.38, spin: 3.0, tilt: 0.05},
-      {texture: "textures/neptune.jpg", orbitRadius: 6.6, size: 0.50, orbitSpeed: 0.26, spin: 2.2, tilt: 0.49},
-      {texture: "textures/uranus.jpg", orbitRadius: 7.8, size: 0.45, orbitSpeed: 0.20, spin: 1.6, tilt: 1.70},
+      {texture: "textures/mercury.jpg", orbitRadius: 2.2, size: 0.20, orbitSpeed: 1.20, spin: 1.0, tilt: 0.03},
+      {texture: "textures/venus.jpg", orbitRadius: 3.0, size: 0.33, orbitSpeed: 0.95, spin: -0.6, tilt: 3.10},
+      {texture: "textures/earth.jpg", orbitRadius: 3.8, size: 0.35, orbitSpeed: 0.80, spin: 2.0, tilt: 0.41},
+      {texture: "textures/mars.jpg", orbitRadius: 4.6, size: 0.28, orbitSpeed: 0.60, spin: 1.8, tilt: 0.44},
+      {texture: "textures/jupiter.jpg", orbitRadius: 5.8, size: 0.80, orbitSpeed: 0.38, spin: 3.0, tilt: 0.05},
+      {texture: "textures/saturn.jpg", orbitRadius: 7.2, size: 0.70, orbitSpeed: 0.30, spin: 2.8, tilt: 0.47},
+      {texture: "textures/uranus.jpg", orbitRadius: 8.4, size: 0.45, orbitSpeed: 0.22, spin: 1.6, tilt: 1.70},
+      {texture: "textures/neptune.jpg", orbitRadius: 9.6, size: 0.45, orbitSpeed: 0.18, spin: 2.2, tilt: 0.49},
     ];
 
     const program = createProgram(gl, vertexSource, fragmentSource);
@@ -194,7 +197,7 @@
     gl.uniform1i(loc.uTexture, 0);
     gl.uniform3f(loc.uLightPos, 0, 0, 0);
 
-    const DEFAULTS = {yaw: 0, pitch: 0.45, dist: 14, speed: 1};
+    const DEFAULTS = {yaw: 0, pitch: 0.45, dist: 18, speed: 1};
     let yaw = DEFAULTS.yaw, pitch = DEFAULTS.pitch, dist = DEFAULTS.dist;
     let speed = DEFAULTS.speed, paused = false;
 
