@@ -178,6 +178,15 @@
         if(e.key === "e" || e.key === "E") effectProcessing();
     });
 
+
+    //d) When reallocating the framebuffer color texture and depth renderbuffer on
+    // on resize, you have to pay attention to not have these errors when the canvas
+    // size changes. Since the texture and depth renderbuffer have a fixed size chosen 
+    // when they were created.The errors are: the canvas growing larger than the FBO and 
+    // renders into the FBO clips to the old smaller size, and the canvas shrinks/changes aspect
+    // ratio without matching the FBO dimensions and depth buffer size, depth testing
+    // and pixel coverage won't align with the viewport. The first error could cause blurry/pixelated
+    // output, and the second error could cause depth testing to fail and produce incorrect rendering.
     let fboW = 0, fboH = 0, fbo = null, fboTex = null, fboDepth = null;
     function allocFBO(w, h) {
       if (w <= 0 || h <= 0){
