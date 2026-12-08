@@ -3,7 +3,7 @@
 > I am planning to create an orbit simulation with animated transforms. I hope to have at least five 3D shapes and an orbiting point light. With the possibility, of adding multiple textures and turning the cubes into spheres if I have enough time.
 
 ## Description:
-> This project creates a space scene. At the center is the sun at the origin that is illuminated and acts as the single point of light for the scene. All eight planets (Mercury through Neptune), are orbiting the sun. Each planet is textured with an image of the planet's surface and lit by the sun, the side that faces the sun is illuminated while the side facing away is dark. All of the sphere share a UV sphere mesh, but each sphere is positioned and scale by different matrices. The planets have per-planet spin and tilt values to be more accurate to details of the planets.
+> This project creates a space scene. At the center is the sun at the origin that is illuminated and acts as the single point of light for the scene. All eight planets (Mercury through Neptune), are orbiting the sun. Each planet is textured with an image of the planet's surface and lit by the sun, the side that faces the sun is illuminated while the side facing away is dark. All of the sphere share a UV sphere mesh, but each sphere is positioned and scale by different matrices. The planets have per-planet spin and tilt values to be more accurate to details of the planets. Each planet has a line showing the orbit line as it goes around the sun.
 >
 > The viewer can orbit the camera around the scene, zoom, pause, and change the speed. 
 
@@ -31,5 +31,4 @@
 If I had more time I would... 
 - Add Saturn's rings as a separate mesh
 - Add a moon orbiting Earth through a nested transform
-- Add in a starfield so the planets are not floating on a flat color
-- Draw orbit paths so you can visibly track the planets
+- More user controls
