@@ -96,13 +96,6 @@
 
 ---
 
-### Week 14: Framebuffers & Render-to-Texture
-> [Week 14 Lab](https://willag-e.github.io/cos452-wgalipeau-eldridge/week14)
->
-> *This lab explores default framebuffer vs. a custom framebuffer, rendering into a texture, color depth attachments, two-pass rendering, and full-screen post-processing. In this lab, I make sure the spinning cube is rendered into a framebuffer texture instead of the canvas and the ability to toggle the appearance of the cube (grayscale or invert).*
-
----
-
 ### Capstone Project:
 > [Capstone Project](https://willag-e.github.io/cos452-wgalipeau-eldridge/capstone)
 >
