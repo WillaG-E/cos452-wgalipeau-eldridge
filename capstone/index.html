@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Capstone Project -- Orbiting Space</title>
   <style>
-    html, body { height: 100%; margin: 0; }
+    html, body { height: 100%; margin: 0; padding: 0; width: 100%; overflow: hidden; background: url("textures/space_background.avif") no-repeat center center fixed; background-size: cover; }
     canvas { width: 100%; height: 100%; display: block; }
-    canvas:active { cursor: grabbing; }
+    canvas:active { cursor: grabbing; display: block; width: 100%; height: 100%;}
     #interaction {
       position: fixed; left: 12px; bottom: 12px; padding: 8px 12px;
       font: 13px/1.5 system-ui, sans-serif; color: #e8e8f4;
-      background: rgba(0, 0, 0, 0.45); border-radius: 6px; pointer-events: none;
+      background: rgba(0, 0, 0, 0.80); border-radius: 6px; pointer-events: none;
     }
   </style>
 </head>
@@ -22,7 +22,7 @@
   </div>
   <script>
     const canvas = document.getElementById("gl-canvas");
-    const gl = canvas.getContext("webgl2");
+    const gl = canvas.getContext("webgl2", {alpha: true});
     if (!gl) {
       throw new Error("WebGL2 is not available on this device/browser.");
     }
@@ -75,6 +75,21 @@
                    + vec3(1.0) * spec * atten * 0.6;
         outColor = vec4(color, 1.0);
       }`;
+
+      const lineVertexSource = `#version 300 es
+        in vec3 a_linePos;
+        uniform mat4 u_mvp;
+        void main() {
+          gl_Position = u_mvp * vec4(a_linePos, 1.0);
+        }`;
+
+      const lineFragmentSource = `#version 300 es
+        precision highp float;
+        uniform vec4 u_color;
+        out vec4 outColor;
+        void main() {
+          outColor = u_color;
+        }`;
 
     function createShader(gl, type, source) {
       const shader = gl.createShader(type);
@@ -144,6 +159,15 @@
       return new Float32Array(out);
     }
 
+    function makeOrbitCircle(segments = 128) {
+      const pts = [];
+      for (let i = 0; i < segments; i++){
+        const theta = (i / segments) * Math.PI * 2;
+        pts.push(Math.cos(theta), 0, Math.sin(theta));
+      }
+      return new Float32Array(pts);
+    }
+
     //Sun & Planets
     const SUN = {texture: "textures/sun_center.jpg", size: 1.2, spin: 0.15};
     const PLANETS = [
@@ -169,6 +193,12 @@
       uTint: gl.getUniformLocation(program, "u_tint"),
     };
 
+    const lineProgram = createProgram(gl, lineVertexSource, lineFragmentSource);
+    const lineLoc = {
+      uMVP: gl.getUniformLocation(lineProgram, "u_mvp"),
+      uColor: gl.getUniformLocation(lineProgram, "u_color"),
+    };
+
     const data = makeSphere();
     const vertexCount = data.length/8;
     const vao = gl.createVertexArray();
@@ -186,12 +216,26 @@
     bindAttrib("a_normal", 3, 3);
     bindAttrib("a_uv", 2, 6);
 
+    const orbitSegments = 128;
+    const orbitData = makeOrbitCircle(orbitSegments);
+    const orbitVao = gl.createVertexArray();
+    gl.bindVertexArray(orbitVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, orbitData, gl.STATIC_DRAW);
+    const linePosLoc = gl.getAttribLocation(lineProgram, "a_linePos");
+    gl.enableVertexAttribArray(linePosLoc);
+    gl.vertexAttribPointer(linePosLoc, 3, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+
+
     SUN.tex = loadTexture(gl, SUN.texture);
     for (const p of PLANETS) {
       p.tex = loadTexture(gl, p.texture);
     }
 
     gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(program);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1i(loc.uTexture, 0);
@@ -233,6 +277,17 @@
 
     let view;
 
+    function drawOrbitLines(){
+      gl.useProgram(lineProgram);
+      gl.bindVertexArray(orbitVao);
+      gl.uniform4f(lineLoc.uColor, 0.78, 0.84, 1.0, 0.32);
+      for (const p of PLANETS) {
+        const orbitModel = scaling(p.orbitRadius);
+        gl.uniformMatrix4fv(lineLoc.uMVP, false, multiply(view, orbitModel));
+        gl.drawArrays(gl.LINE_LOOP, 0, orbitSegments);
+      }
+    }
+
     function drawSpace(model, texture, { shininess = 8, emissive = 0, tint = [1,1,1]} = {}){
       gl.uniformMatrix4fv(loc.uMVP, false, multiply(view, model));
       gl.uniformMatrix4fv(loc.uModel, false, model);
@@ -255,6 +310,11 @@
       const P = perspective(60 * Math.PI / 180, canvas.width / canvas.height, 0.1, 100);
       const V = chain(translation(0, 0, -dist), rotationX(pitch), rotationY(yaw));
       view = multiply(P, V);
+
+      drawOrbitLines();
+      gl.useProgram(program);
+      gl.bindVertexArray(vao);
+
       gl.uniform3f(loc.uViewPos,
         -dist * Math.cos(pitch) * Math.sin(yaw),
         dist * Math.sin(pitch),
@@ -279,7 +339,7 @@
       }
 
       resizeCanvas();
-      gl.clearColor(0.13, 0.12, 0.24, 1.0);
+      gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       drawScene(simTime);
       requestAnimationFrame(frame);
